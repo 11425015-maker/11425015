@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數位國語辭典｜智慧語言檢索系統</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Serif TC (宋體/明體感，適合辭典) 與 Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- 引入 Hanzi Writer (動態筆順動畫與手寫練習庫) -->
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                        serif: ['"Noto Serif TC"', 'serif'],
+                    },
+                    colors: {
+                        dict: {
+                            primary: '#1e3a5f',    // 沉穩藏青色 (傳統學術感)
+                            secondary: '#8c2d19',  // 硃砂紅 (印章/重點標記)
+                            paper: '#faf8f5',      // 米白宣紙底色
+                            card: '#ffffff',       // 純白卡片
+                            border: '#e5e0d8',     // 暖灰邊框
+                            ink: '#2c2a29',        // 墨黑文字
+                            muted: '#6e6a66'       // 淡墨輔助字
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-dict-paper text-dict-ink font-sans min-h-screen flex flex-col antialiased selection:bg-dict-primary selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-dict-primary text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- 網站標誌 -->
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="resetToHome()">
+                <div class="w-10 h-10 bg-dict-secondary rounded-lg flex items-center justify-center border border-white/20 shadow-inner">
+                    <span class="font-serif font-black text-xl tracking-tighter text-white">典</span>
+                </div>
+                <div>
+                    <h1 class="font-serif font-bold text-lg sm:text-xl tracking-wider">數位國語辭典</h1>
+                    <p class="text-[10px] sm:text-xs text-blue-200 tracking-widest hidden sm:block">DIGITAL MANDARIN DICTIONARY</p>
+                </div>
+            </div>
+
+            <!-- 導覽按鈕 -->
+            <nav class="flex items-center space-x-2 sm:space-x-4 text-sm">
+                <button onclick="switchTab('search')" id="nav-search" class="px-3 py-1.5 rounded-md bg-white/15 font-medium transition hover:bg-white/25 flex items-center gap-1.5">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    <span>字詞檢索</span>
+                </button>
+                <button onclick="switchTab('radical')" id="nav-radical" class="px-3 py-1.5 rounded-md hover:bg-white/10 transition flex items-center gap-1.5">
+                    <i data-lucide="grid" class="w-4 h-4"></i>
+                    <span>部首索引</span>
+                </button>
+                <button onclick="switchTab('bookmarks')" id="nav-bookmarks" class="px-3 py-1.5 rounded-md hover:bg-white/10 transition flex items-center gap-1.5 relative">
+                    <i data-lucide="bookmark" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">生詞簿</span>
+                    <span id="bookmark-count" class="bg-dict-secondary text-white text-xs px-1.5 py-0.5 rounded-full font-bold">0</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 搜尋區塊 (Hero Search) -->
+    <section class="bg-gradient-to-b from-dict-primary to-[#284b7a] text-white py-8 sm:py-12 px-4 shadow-inner">
+        <div class="max-w-3xl mx-auto">
+            <div class="text-center mb-6">
+                <h2 class="font-serif text-2xl sm:text-3xl font-bold tracking-wide mb-2">博古通今，字斟句酌</h2>
+                <p class="text-blue-100 text-sm sm:text-base">輸入國字、詞語、成語或注音，支援 AI 智慧解析典故與用法</p>
+            </div>
+
+            <!-- 搜尋表單 -->
+            <form id="search-form" onsubmit="handleSearch(event)" class="relative flex flex-col sm:flex-row gap-2">
+                <div class="relative flex-grow">
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="請輸入欲查詢的字詞（例如：畫龍點睛、璀璨、斟酌...）" 
+                        class="w-full pl-4 pr-12 py-3.5 rounded-xl text-dict-ink bg-white shadow-lg focus:outline-none focus:ring-4 focus:ring-amber-400/50 text-base sm:text-lg placeholder:text-gray-400"
+                        autocomplete="off"
+                    >
+                    <button type="button" onclick="clearSearchInput()" id="clear-btn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1">
+                        <i data-lucide="x-circle" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <button type="submit" class="bg-dict-secondary hover:bg-[#a3351e] text-white font-bold px-6 py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
+                    <i data-lucide="search" class="w-5 h-5"></i>
+                    <span>查詢</span>
+                </button>
+            </form>
+
+            <!-- 熱門推薦詞彙 -->
+            <div class="mt-4 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-blue-100">
+                <span class="opacity-80 flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i> 熱門檢索：</span>
+                <button onclick="quickSearch('畫龍點睛')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-full transition">畫龍點睛</button>
+                <button onclick="quickSearch('斟酌')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-full transition">斟酌</button>
+                <button onclick="quickSearch('璀璨')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-full transition">璀璨</button>
+                <button onclick="quickSearch('水落石出')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-full transition">水落石出</button>
+                <button onclick="quickSearch('蘊藉')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-full transition">蘊藉</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 提示訊息框 (取代 alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- 分頁 1: 字詞檢索與結果顯示 -->
+        <div id="tab-search" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- 左側/主要釋義區 (佔 8 欄) -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- 載入中狀態 -->
+                <div id="loading-state" class="hidden bg-dict-card border border-dict-border rounded-2xl p-12 text-center shadow-sm">
+                    <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-dict-primary border-t-transparent mb-4"></div>
+                    <h3 class="font-serif text-lg font-bold text-dict-primary">正在翻閱典籍與 AI 語料庫...</h3>
+                    <p class="text-sm text-dict-muted mt-1">為您解析注音、部首、釋義與經典例句</p>
+                </div>
+
+                <!-- 辭典條目卡片 -->
+                <article id="entry-card" class="bg-dict-card border border-dict-border rounded-2xl shadow-sm overflow-hidden transition-all">
+                    <!-- 條目標頭：字形、注音、拼音、發音按鈕 -->
+                    <div class="p-6 sm:p-8 border-b border-dict-border bg-gradient-to-r from-[#fcfbf9] to-white">
+                        <div class="flex flex-wrap items-start justify-between gap-4">
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
+                                <!-- 動態筆順田字格大字展示 -->
+                                <div class="flex flex-col items-center gap-2 shrink-0">
+                                    <div id="entry-char-box" class="relative w-24 h-24 sm:w-28 sm:h-28 bg-[#fdfbf7] border-2 border-dict-secondary/40 rounded-xl flex items-center justify-center shadow-inner overflow-hidden">
+                                        <!-- 十字虛線與對角線輔助線 (標準米字格) -->
+                                        <svg class="absolute inset-0 w-full h-full pointer-events-none opacity-25" viewBox="0 0 100 100">
+                                            <line x1="0" y1="50" x2="100" y2="50" stroke="#8c2d19" stroke-width="1" stroke-dasharray="3,3" />
+                                            <line x1="50" y1="0" x2="50" y2="100" stroke="#8c2d19" stroke-width="1" stroke-dasharray="3,3" />
+                                            <line x1="0" y1="0" x2="100" y2="100" stroke="#8c2d19" stroke-width="0.8" stroke-dasharray="2,3" />
+                                            <line x1="100" y1="0" x2="0" y2="100" stroke="#8c2d19" stroke-width="0.8" stroke-dasharray="2,3" />
+                                        </svg>
+                                        <!-- Hanzi Writer 掛載容器 -->
+                                        <div id="hanzi-writer-target" class="z-10 flex items-center justify-center"></div>
+                                        <!-- 備用靜態字 (若該字無筆順資料時顯示) -->
+                                        <span id="entry-main-char-fallback" class="hidden font-serif font-black text-5xl text-dict-ink z-10">典</span>
+                                    </div>
+                                    <!-- 筆順控制列 -->
+                                    <div class="flex items-center gap-1.5">
+                                        <button onclick="animateStrokes()" class="text-xs bg-dict-secondary/10 hover:bg-dict-secondary/20 text-dict-secondary font-medium px-2 py-1 rounded flex items-center gap-1 transition" title="播放動態筆順">
+                                            <i data-lucide="play" class="w-3 h-3"></i>
+                                            <span>筆順</span>
+                                        </button>
+                                        <button onclick="quizStrokes()" class="text-xs bg-dict-primary/10 hover:bg-dict-primary/20 text-dict-primary font-medium px-2 py-1 rounded flex items-center gap-1 transition" title="手寫描紅練習">
+                                            <i data-lucide="pen-tool" class="w-3 h-3"></i>
+                                            <span>描紅</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- 詞條與讀音資訊 -->
+                                <div>
+                                    <div class="flex items-center gap-2.5 flex-wrap">
+                                        <h2 id="entry-word" class="font-serif font-bold text-3xl sm:text-4xl text-dict-ink tracking-wide">典</h2>
+                                        <span id="entry-source-badge" class="text-xs font-medium bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
+                                            <i data-lucide="check-circle-2" class="w-3 h-3"></i>
+                                            <span>教育部辭典資料</span>
+                                        </span>
+                                    </div>
+
+                                    <!-- 多字詞筆順字元切換器 (當查詢多字詞時顯示) -->
+                                    <div id="char-selector-bar" class="hidden mt-2 flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs text-dict-muted">點擊查看單字筆順：</span>
+                                        <div id="char-selector-buttons" class="flex gap-1"></div>
+                                    </div>
+                                    
+                                    <!-- 注音與拼音 -->
+                                    <div class="mt-2.5 flex flex-wrap items-center gap-3">
+                                        <div class="flex items-center bg-dict-paper border border-dict-border px-3 py-1 rounded-lg">
+                                            <span class="text-xs text-dict-muted mr-2">注音</span>
+                                            <span id="entry-bopomofo" class="font-bold text-dict-primary tracking-wider text-base sm:text-lg">ㄉㄧㄢˇ</span>
+                                        </div>
+                                        <div class="flex items-center bg-dict-paper border border-dict-border px-3 py-1 rounded-lg">
+                                            <span class="text-xs text-dict-muted mr-2">拼音</span>
+                                            <span id="entry-pinyin" class="font-medium text-dict-ink text-sm sm:text-base">diǎn</span>
+                                        </div>
+                                        <!-- 語音朗讀按鈕 -->
+                                        <button onclick="speakWord()" id="speak-btn" class="flex items-center gap-1.5 bg-dict-primary/10 hover:bg-dict-primary/20 text-dict-primary px-3 py-1.5 rounded-lg text-sm font-medium transition active:scale-95" title="聆聽標準發音">
+                                            <i data-lucide="volume-2" class="w-4 h-4"></i>
+                                            <span>發音</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 操作按鈕 (收藏、複製) -->
+                            <div class="flex items-center gap-2">
+                                <button onclick="toggleBookmark()" id="bookmark-btn" class="p-2.5 rounded-xl border border-dict-border hover:bg-dict-paper text-dict-muted hover:text-dict-secondary transition flex items-center gap-1.5 text-sm font-medium" title="加入生詞簿">
+                                    <i data-lucide="bookmark" class="w-4 h-4"></i>
+                                    <span class="hidden sm:inline">收藏</span>
+                                </button>
+                                <button onclick="copyEntryText()" class="p-2.5 rounded-xl border border-dict-border hover:bg-dict-paper text-dict-muted hover:text-dict-primary transition flex items-center gap-1.5 text-sm font-medium" title="複製釋義">
+                                    <i data-lucide="copy" class="w-4 h-4"></i>
+                                    <span class="hidden sm:inline">複製</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 部首與筆畫資訊列 (單字時顯示) -->
+                        <div id="entry-meta-bar" class="mt-5 pt-4 border-t border-dict-border/60 flex flex-wrap gap-4 sm:gap-6 text-sm text-dict-muted">
+                            <div class="flex items-center gap-1.5">
+                                <span class="bg-dict-primary text-white text-xs px-2 py-0.5 rounded">部首</span>
+                                <span id="entry-radical" class="font-bold text-dict-ink">八</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded">部首外筆畫</span>
+                                <span id="entry-strokes-outside" class="font-medium text-dict-ink">6 畫</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded">總筆畫</span>
+                                <span id="entry-strokes-total" class="font-medium text-dict-ink">8 畫</span>
+                            </div>
+                            <div id="quiz-status-hint" class="hidden text-xs font-medium text-dict-secondary bg-dict-secondary/10 px-2.5 py-0.5 rounded-full animate-pulse">
+                                ✍️ 描紅模式：請在上方米字格內依序書寫筆畫！
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 釋義內容區 -->
+                    <div class="p-6 sm:p-8 space-y-6">
+                        <div>
+                            <h3 class="font-serif font-bold text-lg text-dict-primary flex items-center gap-2 mb-4 pb-2 border-b border-dict-border">
+                                <span class="w-1.5 h-5 bg-dict-secondary rounded-full"></span>
+                                <span>釋義與例句</span>
+                            </h3>
+                            <div id="entry-definitions" class="space-y-5">
+                                <!-- 動態生成釋義列表 -->
+                            </div>
+                        </div>
+
+                        <!-- 近義詞與反義詞 -->
+                        <div id="entry-relations" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-dict-border">
+                            <div class="bg-dict-paper p-4 rounded-xl border border-dict-border/80">
+                                <span class="text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">似義詞</span>
+                                <div id="entry-synonyms" class="mt-2 flex flex-wrap gap-2 text-sm">
+                                    <!-- 動態生成 -->
+                                </div>
+                            </div>
+                            <div class="bg-dict-paper p-4 rounded-xl border border-dict-border/80">
+                                <span class="text-xs font-bold text-rose-800 bg-rose-100 px-2 py-0.5 rounded">反義詞</span>
+                                <div id="entry-antonyms" class="mt-2 flex flex-wrap gap-2 text-sm">
+                                    <!-- 動態生成 -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <!-- 右側邊欄：每日一字與最近查詢 (佔 4 欄) -->
+            <aside class="lg:col-span-4 space-y-6">
+                
+                <!-- 每日一字卡片 -->
+                <div class="bg-dict-card border border-dict-border rounded-2xl p-6 shadow-sm relative overflow-hidden">
+                    <div class="absolute top-0 right-0 bg-dict-secondary text-white text-xs font-bold px-3 py-1 rounded-bl-xl">
+                        每日一詞
+                    </div>
+                    <h3 class="font-serif font-bold text-dict-primary text-base mb-3 flex items-center gap-2">
+                        <i data-lucide="calendar" class="w-4 h-4 text-dict-secondary"></i>
+                        <span>文化拾遺</span>
+                    </h3>
+                    <div class="bg-dict-paper border border-dict-border rounded-xl p-4 cursor-pointer hover:border-dict-primary transition group" onclick="quickSearch('切磋琢磨')">
+                        <div class="flex items-baseline justify-between">
+                            <span class="font-serif font-bold text-2xl text-dict-ink group-hover:text-dict-primary transition">切磋琢磨</span>
+                            <span class="text-xs text-dict-muted">ㄑㄧㄝ ㄘㄨㄛ ㄓㄨㄛˊ ㄇㄛˊ</span>
+                        </div>
+                        <p class="text-sm text-dict-muted mt-2 line-clamp-2">
+                            將骨、角、玉、石加工製成器物。比喻學問或技藝上的相互研討與精進。
+                        </p>
+                        <div class="mt-3 text-xs text-dict-primary font-medium flex items-center gap-1">
+                            <span>點擊查看完整釋義</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 最近查詢紀錄 -->
+                <div class="bg-dict-card border border-dict-border rounded-2xl p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-serif font-bold text-dict-primary text-base flex items-center gap-2">
+                            <i data-lucide="history" class="w-4 h-4 text-dict-secondary"></i>
+                            <span>最近查詢</span>
+                        </h3>
+                        <button onclick="clearHistory()" class="text-xs text-dict-muted hover:text-dict-secondary transition">清除</button>
+                    </div>
+                    <div id="history-list" class="flex flex-wrap gap-2">
+                        <!-- 動態生成歷史紀錄 -->
+                    </div>
+                </div>
+
+                <!-- AI 智慧辭典說明卡 -->
+                <div class="bg-gradient-to-br from-[#1e3a5f] to-[#2c5282] text-white rounded-2xl p-6 shadow-sm">
+                    <div class="flex items-center gap-2 font-serif font-bold text-base mb-2">
+                        <i data-lucide="book-check" class="w-5 h-5 text-emerald-300"></i>
+                        <span>教育部辭典 × 動態筆順</span>
+                    </div>
+                    <p class="text-xs text-blue-100 leading-relaxed">
+                        本系統已直接串接<strong>教育部《重編國語辭典修訂本》開放資料（萌典 API）</strong>，提供最權威的字音、部首、釋義與古籍書證；若查詢新興詞彙則自動啟動 AI 輔助解析，並支援全字庫動態筆順動畫與手寫描紅練習。
+                    </p>
+                </div>
+
+            </aside>
+        </div>
+
+        <!-- 分頁 2: 部首索引 -->
+        <div id="tab-radical" class="hidden space-y-6">
+            <div class="bg-dict-card border border-dict-border rounded-2xl p-6 sm:p-8 shadow-sm">
+                <div class="border-b border-dict-border pb-4 mb-6">
+                    <h2 class="font-serif font-bold text-2xl text-dict-primary flex items-center gap-2">
+                        <i data-lucide="grid" class="w-6 h-6 text-dict-secondary"></i>
+                        <span>部首筆畫檢索表</span>
+                    </h2>
+                    <p class="text-sm text-dict-muted mt-1">依照傳統康熙字典與教育部標準部首筆畫分類，點擊部首可檢視代表字例。</p>
+                </div>
+
+                <div id="radical-groups" class="space-y-6">
+                    <!-- 動態生成部首列表 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 分頁 3: 個人生詞簿 -->
+        <div id="tab-bookmarks" class="hidden space-y-6">
+            <div class="bg-dict-card border border-dict-border rounded-2xl p-6 sm:p-8 shadow-sm">
+                <div class="border-b border-dict-border pb-4 mb-6 flex items-center justify-between">
+                    <div>
+                        <h2 class="font-serif font-bold text-2xl text-dict-primary flex items-center gap-2">
+                            <i data-lucide="bookmark" class="w-6 h-6 text-dict-secondary"></i>
+                            <span>我的生詞簿</span>
+                        </h2>
+                        <p class="text-sm text-dict-muted mt-1">收藏您感興趣或需要複習的字詞與成語。</p>
+                    </div>
+                </div>
+
+                <div id="bookmarks-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- 動態生成生詞卡片 -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-[#232120] text-gray-400 py-8 px-4 mt-12 text-sm">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-2">
+                <span class="font-serif font-bold text-white text-base">數位國語辭典</span>
+                <span>｜</span>
+                <span>參考教育部國語辭典編纂體例設計</span>
+            </div>
+            <div class="text-xs text-gray-500">
+                支援標準注音、漢語拼音、語音合成朗讀與 AI 智慧解析
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript 邏輯 -->
+    <script>
+        // 1. 記憶體快取字典 (已查詢過的資料會暫存於此，加速二次讀取)
+        const DICT_CACHE = {};
+        let writerInstance = null; // HanziWriter 實例
+
+        // 2. 部首索引資料
+        const RADICAL_DATA = [
+            { strokes: "1 畫", radicals: [
+                { char: "一", samples: ["一", "丁", "七", "萬"] },
+                { char: "丨", samples: ["中", "串"] },
+                { char: "丶", samples: ["主", "丹"] },
+                { char: "丿", samples: ["乃", "久", "之"] },
+                { char: "乙", samples: ["九", "乞", "也"] },
+                { char: "亅", samples: ["了", "事"] }
+            ]},
+            { strokes: "2 畫", radicals: [
+                { char: "二", samples: ["二", "于", "五", "井"] },
+                { char: "人", samples: ["人", "仁", "休", "信"] },
+                { char: "八", samples: ["八", "公", "六", "典"] },
+                { char: "刀", samples: ["刀", "切", "分", "初"] },
+                { char: "力", samples: ["力", "功", "助", "勇"] },
+                { char: "十", samples: ["十", "千", "午", "博"] }
+            ]},
+            { strokes: "3 畫", radicals: [
+                { char: "口", samples: ["口", "古", "和", "善"] },
+                { char: "土", samples: ["土", "地", "城", "墨"] },
+                { char: "大", samples: ["大", "天", "太", "奇"] },
+                { char: "女", samples: ["女", "好", "妙", "威"] },
+                { char: "山", samples: ["山", "岳", "峰", "崇"] },
+                { char: "工", samples: ["工", "左", "巧", "差"] }
+            ]},
+            { strokes: "4 畫", radicals: [
+                { char: "心", samples: ["心", "志", "思", "慧"] },
+                { char: "手", samples: ["手", "才", "打", "承"] },
+                { char: "文", samples: ["文", "斋", "斐", "斑"] },
+                { char: "日", samples: ["日", "明", "春", "智"] },
+                { char: "月", samples: ["月", "有", "朋", "朝"] },
+                { char: "木", samples: ["木", "本", "林", "森"] },
+                { char: "水", samples: ["水", "永", "江", "海"] }
+            ]},
+            { strokes: "5 畫以上", radicals: [
+                { char: "玉", samples: ["玉", "王", "珍", "璀"] },
+                { char: "田", samples: ["田", "由", "畫", "界"] },
+                { char: "目", samples: ["目", "直", "相", "真"] },
+                { char: "石", samples: ["石", "研", "破", "碧"] },
+                { char: "竹", samples: ["竹", "笑", "筆", "算"] },
+                { char: "艸", samples: ["花", "芳", "英", "蘊"] },
+                { char: "言", samples: ["言", "信", "語", "誠"] },
+                { char: "金", samples: ["金", "銀", "銅", "銘"] }
+            ]}
+        ];
+
+        // 3. 狀態管理
+        let currentEntry = null;
+        let searchHistory = JSON.parse(localStorage.getItem('dict_history')) || ["典", "畫龍點睛", "斟酌", "璀璨"];
+        let bookmarks = JSON.parse(localStorage.getItem('dict_bookmarks')) || ["畫龍點睛"];
+
+        // 初始化頁面
+        window.onload = function() {
+            lucide.createIcons();
+            renderHistory();
+            renderRadicals();
+            updateBookmarkUI();
+
+            // 預設查詢「典」並載入真實教育部辭典資料與動態筆順
+            performSearch('典');
+
+            // 監聽輸入框顯示/隱藏清除按鈕
+            const input = document.getElementById('search-input');
+            const clearBtn = document.getElementById('clear-btn');
+            input.addEventListener('input', () => {
+                if (input.value.trim().length > 0) {
+                    clearBtn.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                }
+            });
+        };
+
+        // 顯示提示訊息 (Toast)
+        // 執行查詢 (優先查快取 -> 串接教育部辭典開放資料 (萌典 API) -> 若無收錄則啟動 AI 補充)
+        async function performSearch(query) {
+            addToHistory(query);
+
+            // 1. 檢查記憶體快取
+            if (DICT_CACHE[query]) {
+                currentEntry = DICT_CACHE[query];
+                renderEntry(currentEntry);
+                return;
+            }
+
+            document.getElementById('entry-card').classList.add('hidden');
+            document.getElementById('loading-state').classList.remove('hidden');
+
+            try {
+                // 2. 優先向「教育部重編國語辭典開放資料 (萌典 API)」請求真實權威資料
+                const moeResult = await fetchFromMoeDict(query);
+                if (moeResult) {
+                    DICT_CACHE[query] = moeResult;
+                    currentEntry = moeResult;
+                    renderEntry(currentEntry);
+                    return;
+                }
+
+                // 3. 若教育部辭典未收錄（例如極新流行語或長句），改由 Gemini AI 智慧解析補充
+                const aiResult = await fetchWordFromGemini(query);
+                if (aiResult) {
+                    DICT_CACHE[query] = aiResult;
+                    currentEntry = aiResult;
+                    renderEntry(currentEntry);
+                } else {
+                    throw new Error("查無此詞條");
+                }
+            } catch (error) {
+                showToast(`查無「${query}」的相關資料，請確認字詞是否正確`, 'error');
+                if (currentEntry) renderEntry(currentEntry);
+            } finally {
+                document.getElementById('loading-state').classList.add('hidden');
+                document.getElementById('entry-card').classList.remove('hidden');
+            }
+        }
+
+        // 串接教育部《重編國語辭典修訂本》開放資料 (萌典 JSON API)
+        async function fetchFromMoeDict(word) {
+            try {
+                const url = `https://www.moedict.tw/uni/${encodeURIComponent(word)}`;
+                const response = await fetch(url);
+                if (!response.ok) return null; // 404 代表辭典未收錄此詞
+
+                const data = await response.json();
+                if (!data || !data.heteronyms || data.heteronyms.length === 0) return null;
+
+                // 解析多音字的第一組主要讀音（並將其他讀音整理顯示）
+                const mainHeteronym = data.heteronyms[0];
+                const allBopomofos = data.heteronyms.map(h => h.bopomofo).filter(Boolean).join(' / ');
+                const allPinyins = data.heteronyms.map(h => h.pinyin).filter(Boolean).join(' / ');
+
+                // 整理釋義、詞性、例句與書證
+                const definitions = [];
+                data.heteronyms.forEach((het, hIdx) => {
+                    if (!het.definitions) return;
+                    het.definitions.forEach(d => {
+                        // 組合例句 (example) 與古籍引用 (quote)
+                        const examples = [];
+                        if (Array.isArray(d.example)) {
+                            d.example.forEach(ex => examples.push(ex.replace(/^如：「|」$/g, '')));
+                        }
+                        if (Array.isArray(d.quote)) {
+                            d.quote.forEach(q => examples.push(q));
+                        }
+
+                        // 若為破音字，在詞性旁標註讀音區分
+                        let posLabel = d.type || (data.title.length === 4 ? '成語' : '釋義');
+                        if (data.heteronyms.length > 1 && het.bopomofo) {
+                            posLabel = `${posLabel}・${het.bopomofo}`;
+                        }
+
+                        definitions.push({
+                            pos: posLabel,
+                            meaning: d.def || '',
+                            examples: examples
+                        });
+                    });
+                });
+
+                // 整理似義詞與反義詞 (從各讀音中彙整去重)
+                const synSet = new Set();
+                const antSet = new Set();
+                data.heteronyms.forEach(het => {
+                    if (het.synonyms) het.synonyms.split(',').forEach(s => synSet.add(s.trim()));
+                    if (het.antonyms) het.antonyms.split(',').forEach(a => antSet.add(a.trim()));
+                    if (het.definitions) {
+                        het.definitions.forEach(d => {
+                            if (d.synonyms) d.synonyms.split(',').forEach(s => synSet.add(s.trim()));
+                            if (d.antonyms) d.antonyms.split(',').forEach(a => antSet.add(a.trim()));
+                        });
+                    }
+                });
+
+                return {
+                    word: data.title || word,
+                    bopomofo: allBopomofos || '無注音資料',
+                    pinyin: allPinyins || '',
+                    radical: data.radical || '無',
+                    strokesOutside: data.non_radical_stroke_count !== undefined ? data.non_radical_stroke_count : '-',
+                    strokesTotal: data.stroke_count !== undefined ? data.stroke_count : '-',
+                    source: 'MOE', // 標記為教育部官方資料
+                    definitions: definitions,
+                    synonyms: Array.from(synSet).filter(Boolean),
+                    antonyms: Array.from(antSet).filter(Boolean)
+                };
+            } catch (err) {
+                console.warn('萌典 API 請求失敗或未收錄，準備切換備援:', err);
+                return null;
+            }
+        }
+
+        // 呼叫 Gemini API 取得結構化辭典資料 (當教育部辭典未收錄新詞時的備援)
+        async function fetchWordFromGemini(word) {
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemInstruction = `你是一位嚴謹的《教育部重編國語辭典修訂本》編纂專家。
+請針對使用者輸入的繁體中文字、詞語或成語，提供標準、精確的辭典釋義。
+規則：
+1. 注音必須使用標準臺灣國語注音符號（包含輕聲、二聲、三聲、四聲標記）。
+2. 漢語拼音需標註聲調符號。
+3. 若為多字詞或成語，部首與筆畫請以「第一個字」為準。
+4. 釋義需條理分明，區分詞性（如：名、動、形、副、成語），並附上經典出處或自然流暢的現代例句。
+5. 提供 1~3 個似義詞與反義詞（若無則留空陣列）。`;
+
+            const payload = {
+                contents: [{ parts: [{ text: `請查詢詞條：「${word}」` }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            word: { type: "STRING", description: "查詢的字詞本身" },
+                            bopomofo: { type: "STRING", description: "標準注音符號，多字以空格分隔" },
+                            pinyin: { type: "STRING", description: "標準漢語拼音，帶聲調" },
+                            radical: { type: "STRING", description: "首字的部首（單一國字）" },
+                            strokesOutside: { type: "INTEGER", description: "首字部首外的筆畫數" },
+                            strokesTotal: { type: "INTEGER", description: "首字的總筆畫數" },
+                            definitions: {
+                                type: "ARRAY",
+                                description: "釋義列表",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        pos: { type: "STRING", description: "詞性，例如：名、動、形、副、成語" },
+                                        meaning: { type: "STRING", description: "詳細解釋與典故說明" },
+                                        examples: {
+                                            type: "ARRAY",
+                                            items: { type: "STRING" },
+                                            description: "例句或古籍書證"
+                                        }
+                                    },
+                                    required: ["pos", "meaning", "examples"]
+                                }
+                            },
+                            synonyms: {
+                                type: "ARRAY",
+                                items: { type: "STRING" },
+                                description: "似義詞列表"
+                            },
+                            antonyms: {
+                                type: "ARRAY",
+                                items: { type: "STRING" },
+                                description: "反義詞列表"
+                            }
+                        },
+                        required: ["word", "bopomofo", "pinyin", "radical", "strokesOutside", "strokesTotal", "definitions", "synonyms", "antonyms"]
+                    }
+                }
+            };
+
+            const delays = [1000, 2000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+                    const result = await response.json();
+                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) {
+                        const parsed = JSON.parse(text);
+                        parsed.source = 'AI';
+                        return parsed;
+                    }
+                } catch (err) {
+                    if (attempt === delays.length) return null;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+            return null;
+        }
+
+        // 初始化與載入動態筆順 (Hanzi Writer)
+        function loadStrokeAnimation(char) {
+            const target = document.getElementById('hanzi-writer-target');
+            const fallback = document.getElementById('entry-main-char-fallback');
+            document.getElementById('quiz-status-hint').classList.add('hidden');
+            
+            target.innerHTML = '';
+            fallback.textContent = char;
+            fallback.classList.add('hidden');
+            target.classList.remove('hidden');
+
+            // 計算目前容器尺寸以適應手機/桌機
+            const box = document.getElementById('entry-char-box');
+            const size = box.clientWidth > 0 ? box.clientWidth - 8 : 96;
+
+            try {
+                writerInstance = HanziWriter.create('hanzi-writer-target', char, {
+                    width: size,
+                    height: size,
+                    padding: 4,
+                    strokeColor: '#2c2a29',      // 墨黑色筆畫
+                    radicalColor: '#8c2d19',     // 硃砂紅部首高亮
+                    outlineColor: '#e5e0d8',     // 淡灰底字輪廓
+                    showOutline: true,
+                    strokeAnimationSpeed: 1.2,
+                    delayBetweenStrokes: 180,
+                    onLoadCharDataError: function() {
+                        // 若為極罕見字無筆順向量資料，顯示靜態楷書/明體字
+                        target.classList.add('hidden');
+                        fallback.classList.remove('hidden');
+                        writerInstance = null;
+                    }
+                });
+                // 載入後自動播放一次筆順動畫，讓體驗更生動
+                writerInstance.animateCharacter();
+            } catch (e) {
+                target.classList.add('hidden');
+                fallback.classList.remove('hidden');
+                writerInstance = null;
+            }
+        }
+
+        // 播放動態筆順
+        function animateStrokes() {
+            document.getElementById('quiz-status-hint').classList.add('hidden');
+            if (writerInstance) {
+                writerInstance.cancelQuiz();
+                writerInstance.animateCharacter();
+            } else {
+                showToast('此字暫無動態筆順向量資料', 'warning');
+            }
+        }
+
+        // 啟動手寫描紅練習模式
+        function quizStrokes() {
+            if (!writerInstance) {
+                showToast('此字暫無手寫描紅資料', 'warning');
+                return;
+            }
+            const hint = document.getElementById('quiz-status-hint');
+            hint.classList.remove('hidden');
+            showToast('請直接在左側米字格內依序寫出筆畫！', 'info');
+
+            writerInstance.quiz({
+                onMistake: function(strokeData) {
+                    // 寫錯筆順時給予溫和提示
+                },
+                onComplete: function(summaryData) {
+                    hint.classList.add('hidden');
+                    showToast(`太棒了！「${summaryData.character}」筆順全部正確！`, 'success');
+                    setTimeout(() => writerInstance.animateCharacter(), 600);
+                }
+            });
+        }
+
+        // 渲染辭典條目畫面
+        function renderEntry(data) {
+            const chars = Array.from(data.word).filter(c => /[\u4e00-\u9fa5]/.test(c));
+            const firstChar = chars[0] || Array.from(data.word)[0] || data.word;
+            
+            // 載入首字的動態筆順
+            loadStrokeAnimation(firstChar);
+
+            // 若為多字詞，顯示「單字筆順切換按鈕」
+            const selectorBar = document.getElementById('char-selector-bar');
+            const selectorBtns = document.getElementById('char-selector-buttons');
+            if (chars.length > 1) {
+                selectorBar.classList.remove('hidden');
+                selectorBtns.innerHTML = chars.map((c, idx) => `
+                    <button onclick="selectCharStroke('${c}', this)" class="char-stroke-btn w-7 h-7 rounded border ${idx === 0 ? 'bg-dict-primary text-white border-dict-primary' : 'bg-white text-dict-ink border-dict-border hover:border-dict-primary'} font-serif font-bold text-sm transition">
+                        ${c}
+                    </button>
+                `).join('');
+            } else {
+                selectorBar.classList.add('hidden');
+            }
+
+            document.getElementById('entry-word').textContent = data.word;
+            
+            // 資料來源標籤顯示控制 (教育部官方 vs AI 補充)
+            const badge = document.getElementById('entry-source-badge');
+            if (data.source === 'MOE') {
+                badge.className = 'text-xs font-medium bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1';
+                badge.innerHTML = '<i data-lucide="check-circle-2" class="w-3 h-3"></i><span>教育部重編國語辭典</span>';
+            } else {
+                badge.className = 'text-xs font-medium bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full border border-amber-200 flex items-center gap-1';
+                badge.innerHTML = '<i data-lucide="sparkles" class="w-3 h-3"></i><span>AI 擴充解析</span>';
+            }
+            lucide.createIcons();
+
+            // 注音與拼音
+            document.getElementById('entry-bopomofo').textContent = data.bopomofo;
+            document.getElementById('entry-pinyin').textContent = data.pinyin || '—';
+
+            // 部首與筆畫 (多字詞在萌典中若無部首資料則隱藏或顯示首字)
+            const metaBar = document.getElementById('entry-meta-bar');
+            if (data.radical && data.radical !== '無') {
+                metaBar.classList.remove('hidden');
+                document.getElementById('entry-radical').textContent = data.radical;
+                document.getElementById('entry-strokes-outside').textContent = `${data.strokesOutside} 畫`;
+                document.getElementById('entry-strokes-total').textContent = `${data.strokesTotal} 畫`;
+            } else {
+                // 多字詞若無部首欄位，僅保留描紅提示區
+                document.getElementById('entry-radical').textContent = '依單字為主';
+                document.getElementById('entry-strokes-outside').textContent = '-';
+                document.getElementById('entry-strokes-total').textContent = '-';
+            }
+
+            // 釋義列表
+            const defContainer = document.getElementById('entry-definitions');
+            defContainer.innerHTML = '';
+
+            data.definitions.forEach((def, index) => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'pl-2 border-l-2 border-dict-border hover:border-dict-primary transition-colors';
+                
+                const examplesHtml = def.examples && def.examples.length > 0 
+                    ? `<div class="mt-2 space-y-1.5 bg-dict-paper/80 p-3 rounded-lg text-sm text-dict-muted">
+                        ${def.examples.map(ex => `
+                            <div class="flex items-start gap-2">
+                                <span class="text-dict-secondary font-bold select-none shrink-0">例</span>
+                                <span class="leading-relaxed text-dict-ink/90">${ex}</span>
+                            </div>
+                        `).join('')}
+                       </div>`
+                    : '';
+
+                itemDiv.innerHTML = `
+                    <div class="flex items-baseline gap-2.5">
+                        <span class="font-serif font-bold text-dict-primary text-base">${index + 1}.</span>
+                        <span class="inline-block bg-dict-primary/10 text-dict-primary font-bold text-xs px-2 py-0.5 rounded border border-dict-primary/20 shrink-0">[${def.pos}]</span>
+                        <p class="text-dict-ink text-base leading-relaxed font-medium">${def.meaning}</p>
+                    </div>
+                    ${examplesHtml}
+                `;
+                defContainer.appendChild(itemDiv);
+            });
+
+            // 似義詞與反義詞
+            const synContainer = document.getElementById('entry-synonyms');
+            synContainer.innerHTML = data.synonyms && data.synonyms.length > 0
+                ? data.synonyms.map(s => `<button onclick="quickSearch('${s}')" class="bg-white border border-dict-border hover:border-emerald-600 hover:text-emerald-700 px-2.5 py-1 rounded-md transition">${s}</button>`).join('')
+                : '<span class="text-dict-muted text-xs">暫無收錄</span>';
+
+            const antContainer = document.getElementById('entry-antonyms');
+            antContainer.innerHTML = data.antonyms && data.antonyms.length > 0
+                ? data.antonyms.map(a => `<button onclick="quickSearch('${a}')" class="bg-white border border-dict-border hover:border-rose-600 hover:text-rose-700 px-2.5 py-1 rounded-md transition">${a}</button>`).join('')
+                : '<span class="text-dict-muted text-xs">暫無收錄</span>';
+
+            updateBookmarkButtonState();
+        }
+
+        // 多字詞切換單字筆順
+        function selectCharStroke(char, btnEl) {
+            document.querySelectorAll('.char-stroke-btn').forEach(b => {
+                b.classList.remove('bg-dict-primary', 'text-white', 'border-dict-primary');
+                b.classList.add('bg-white', 'text-dict-ink', 'border-dict-border');
+            });
+            btnEl.classList.add('bg-dict-primary', 'text-white', 'border-dict-primary');
+            btnEl.classList.remove('bg-white', 'text-dict-ink', 'border-dict-border');
+            loadStrokeAnimation(char);
+        }
+
+        // 語音朗讀功能 (Web Speech API 優先，確保無延遲標準國語發音)
+        function speakWord() {
+            if (!('speechSynthesis' in window)) {
+                showToast('您的瀏覽器不支援語音朗讀功能', 'warning');
+                return;
+            }
+            window.speechSynthesis.cancel(); // 停止先前的發音
+            const utterance = new SpeechSynthesisUtterance(currentEntry.word);
+            utterance.lang = 'zh-TW';
+            utterance.rate = 0.85; // 稍微放慢語速以利學習
+            
+            const btn = document.getElementById('speak-btn');
+            btn.classList.add('bg-dict-primary', 'text-white');
+            
+            utterance.onend = () => {
+                btn.classList.remove('bg-dict-primary', 'text-white');
+            };
+            utterance.onerror = () => {
+                btn.classList.remove('bg-dict-primary', 'text-white');
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 複製釋義文字 (使用相容性最高的 execCommand)
+        function copyEntryText() {
+            const defs = currentEntry.definitions.map((d, i) => `${i + 1}. [${d.pos}] ${d.meaning}`).join('\n');
+            const textToCopy = `【${currentEntry.word}】\n注音：${currentEntry.bopomofo}\n拼音：${currentEntry.pinyin}\n釋義：\n${defs}`;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('已複製詞條釋義至剪貼簿！', 'success');
+            } catch (err) {
+                showToast('複製失敗，請手動選取複製', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // 歷史紀錄管理
+        function addToHistory(word) {
+            searchHistory = searchHistory.filter(item => item !== word);
+            searchHistory.unshift(word);
+            if (searchHistory.length > 12) searchHistory.pop();
+            localStorage.setItem('dict_history', JSON.stringify(searchHistory));
+            renderHistory();
+        }
+
+        function clearHistory() {
+            searchHistory = [];
+            localStorage.removeItem('dict_history');
+            renderHistory();
+            showToast('已清除查詢紀錄', 'info');
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            if (searchHistory.length === 0) {
+                container.innerHTML = '<span class="text-xs text-dict-muted">尚無查詢紀錄</span>';
+                return;
+            }
+            container.innerHTML = searchHistory.map(word => `
+                <button onclick="quickSearch('${word}')" class="text-sm bg-dict-paper hover:bg-dict-primary hover:text-white border border-dict-border px-3 py-1 rounded-lg transition">
+                    ${word}
+                </button>
+            `).join('');
+        }
+
+        // 生詞簿收藏管理
+        function toggleBookmark() {
+            const word = currentEntry.word;
+            const index = bookmarks.indexOf(word);
+            if (index === -1) {
+                bookmarks.unshift(word);
+                showToast(`已將「${word}」加入生詞簿`, 'success');
+            } else {
+                bookmarks.splice(index, 1);
+                showToast(`已將「${word}」從生詞簿移除`, 'info');
+            }
+            localStorage.setItem('dict_bookmarks', JSON.stringify(bookmarks));
+            updateBookmarkUI();
+            updateBookmarkButtonState();
+        }
+
+        function updateBookmarkUI() {
+            document.getElementById('bookmark-count').textContent = bookmarks.length;
+        }
+
+        function updateBookmarkButtonState() {
+            const btn = document.getElementById('bookmark-btn');
+            const isBookmarked = bookmarks.includes(currentEntry.word);
+            if (isBookmarked) {
+                btn.classList.add('bg-dict-secondary/10', 'text-dict-secondary', 'border-dict-secondary/30');
+                btn.classList.remove('text-dict-muted');
+                btn.querySelector('span').textContent = '已收藏';
+            } else {
+                btn.classList.remove('bg-dict-secondary/10', 'text-dict-secondary', 'border-dict-secondary/30');
+                btn.classList.add('text-dict-muted');
+                btn.querySelector('span').textContent = '收藏';
+            }
+        }
+
+        function renderBookmarksList() {
+            const grid = document.getElementById('bookmarks-grid');
+            if (bookmarks.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12 text-dict-muted">
+                        <i data-lucide="book-open" class="w-12 h-12 mx-auto mb-3 opacity-30"></i>
+                        <p>您的生詞簿目前是空的，查詢字詞時點擊「收藏」即可加入！</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            grid.innerHTML = bookmarks.map(word => {
+                const cached = DICT_CACHE[word];
+                const bopomofo = cached ? cached.bopomofo : '點擊查看注音';
+                const preview = cached && cached.definitions[0] ? cached.definitions[0].meaning : '點擊查看完整教育部辭典釋義...';
+                
+                return `
+                    <div class="bg-dict-paper border border-dict-border rounded-xl p-5 hover:border-dict-primary transition flex flex-col justify-between group">
+                        <div class="cursor-pointer" onclick="quickSearch('${word}')">
+                            <div class="flex items-baseline justify-between mb-1">
+                                <h3 class="font-serif font-bold text-xl text-dict-ink group-hover:text-dict-primary transition">${word}</h3>
+                                <span class="text-xs text-dict-primary font-medium">${bopomofo}</span>
+                            </div>
+                            <p class="text-sm text-dict-muted line-clamp-2 mt-2">${preview}</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-dict-border/60 flex justify-between items-center text-xs">
+                            <button onclick="quickSearch('${word}')" class="text-dict-primary font-medium hover:underline">查閱詳情</button>
+                            <button onclick="removeBookmarkFromList('${word}')" class="text-dict-muted hover:text-dict-secondary transition">移除</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function removeBookmarkFromList(word) {
+            bookmarks = bookmarks.filter(item => item !== word);
+            localStorage.setItem('dict_bookmarks', JSON.stringify(bookmarks));
+            updateBookmarkUI();
+            renderBookmarksList();
+            updateBookmarkButtonState();
+            showToast(`已移除「${word}」`, 'info');
+        }
+
+        // 渲染部首索引頁面
+        function renderRadicals() {
+            const container = document.getElementById('radical-groups');
+            container.innerHTML = RADICAL_DATA.map(group => `
+                <div>
+                    <h3 class="font-serif font-bold text-base text-dict-primary bg-dict-paper px-3 py-1.5 rounded-lg inline-block border border-dict-border mb-3">
+                        ${group.strokes}
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                        ${group.radicals.map(r => `
+                            <div class="border border-dict-border rounded-xl p-3.5 bg-white hover:border-dict-primary/50 transition flex items-center gap-3">
+                                <button onclick="quickSearch('${r.char}')" class="w-11 h-11 rounded-lg bg-dict-primary text-white font-serif font-bold text-xl flex items-center justify-center shrink-0 hover:bg-dict-secondary transition" title="查詢部首「${r.char}」">
+                                    ${r.char}
+                                </button>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${r.samples.map(s => `
+                                        <button onclick="quickSearch('${s}')" class="text-sm px-2 py-0.5 rounded bg-dict-paper hover:bg-dict-primary/10 hover:text-dict-primary text-dict-ink transition">
+                                            ${s}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
